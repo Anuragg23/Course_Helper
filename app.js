@@ -32,7 +32,7 @@ app.get('/signup', (req, res) => res.render('signup'));
 app.post(['/login', '/create2'], wrap(async (req, res) => {
   const { username, password } = req.body;
   if (typeof username !== 'string' || !username.trim() || username.length > 100 ||
-      typeof password !== 'string' || !password || Buffer.byteLength(password) > 72)
+    typeof password !== 'string' || !password || Buffer.byteLength(password) > 72)
     return res.status(400).send('Check username and password');
   if (req.path.toLowerCase().replace(/\/$/, '') === '/create2') {
     if (password.length < 8) return res.status(400).send('Use at least 8 characters');
@@ -55,8 +55,8 @@ app.use((req, res, next) => {
 app.get('/Home', (req, res) => res.render('Home', { cookies: { token: !!req.owner } }));
 app.use((req, res, next) => req.owner ? next() : res.redirect('/login'));
 app.get('/', (req, res) => res.render('index'));
-const categories = new Map([['Tech','tech'], ['NonTech','nontech'], ['Others','others']]);
-const titles = new Map([['/all','All Courses'],['/tech','Tech Courses'],['/nontech','Non-Tech Courses'],['/others','Other Courses']]);
+const categories = new Map([['Tech', 'tech'], ['NonTech', 'nontech'], ['Others', 'others']]);
+const titles = new Map([['/all', 'All Courses'], ['/tech', 'Tech Courses'], ['/nontech', 'Non-Tech Courses'], ['/others', 'Other Courses']]);
 const listPath = path => titles.has(path) ? path : '/all';
 for (const [Type, view] of [...categories, [null, 'all']]) {
   app.get('/' + view, wrap(async (req, res) => {
@@ -75,7 +75,7 @@ app.post(['/create', '/update/:id'], wrap(async (req, res) => {
   const current = req.courseFilter ? await Course.findOne(req.courseFilter).lean() : null;
   if (req.courseFilter && !current) return res.sendStatus(404);
   const fields = {};
-  for (const key of ['name','image','code','credit','Type','Description']) {
+  for (const key of ['name', 'image', 'code', 'credit', 'Type', 'Description']) {
     const value = req.body[key] ?? current?.[key] ?? '';
     if (typeof value !== 'string' && !(key === 'credit' && typeof value === 'number')) return res.sendStatus(400);
     fields[key] = String(value).trim();
@@ -99,7 +99,7 @@ app.post(['/create', '/update/:id'], wrap(async (req, res) => {
   await Course.create({ owner: req.owner, ...fields });
   res.redirect(category);
 }));
-for (const [route, view] of [['edit','edit'],['Description','Description'],['delete','confirm-delete']]) {
+for (const [route, view] of [['edit', 'edit'], ['Description', 'Description'], ['delete', 'confirm-delete']]) {
   app.get('/' + route + '/:id', wrap(async (req, res) => {
     const course = await Course.findOne(req.courseFilter);
     if (!course) return res.sendStatus(404);
@@ -123,6 +123,13 @@ async function start() {
   process.once('SIGTERM', () => server.close(() => mongoose.disconnect()));
 }
 start().catch(err => {
-  console.error('Startup failed. Check MongoDB access and unique usernames.', err.name, err.code);
+  const safeMessage = String(err.message)
+    .replace(/mongodb(?:\+srv)?:\/\/\S+/gi, '[REDACTED]');
+
+  console.error("Error name:", err.name);
+  console.error("Error message:", safeMessage);
+  console.error("Error code:", err.code);
+  console.error("Location:", err.stack?.split('\n').slice(1, 5));
+
   process.exit(1);
 });
