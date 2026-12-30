@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title><%= title %> | Course Helper</title>
+<link rel="stylesheet" href="/stylesheets/Home.css">
+<link rel="stylesheet" href="/stylesheets/course-actions.css"></head>
+<body>
+<h1 style="display:block;margin-left:5%"><%= title %></h1>
+<a class="coursetype" style="margin-left:5%" href="/Home">Back to Home</a>
+<% if (!course.length) { %>
+<div class="ch-empty"><h2>No courses here yet</h2><a href="/">Add a course</a></div>
+<% } %>
+<div id="courses-container">
+<% for (const item of course) { %>
+<div class="course-card">
+<% if (item.image) { %><img style="width:100%;height:200px;object-fit:cover" src="<%= item.image %>" alt=""><% } %>
+<h2 style="font-size:16px"><%= item.name %></h2>
+<p><strong>Code</strong> <%= item.code %></p>
+<p><strong>Credits</strong> <%= item.credit %></p>
+<p><strong>Type</strong> <%= item.Type %></p>
+<a style="color:black" href="/Description/<%= item._id %>">View Full Description</a>
+<div class="button-container">
+<a class="edit-course" href="/edit/<%= item._id %>?returnTo=<%= returnTo %>">Update</a>
+<a class="delete-course" data-name="<%= item.name %>" href="/delete/<%= item._id %>?returnTo=<%= returnTo %>">Delete</a>
+</div></div>
+<% } %>
+</div>
+<dialog id="confirm-delete" class="ch-panel" aria-labelledby="delete-title">
+<h2 id="delete-title">Delete course?</h2>
+<p>This permanently removes <strong id="selected-name"></strong> from your courses.</p>
+<form method="post" id="delete-form">
+<input type="hidden" name="returnTo" value="<%= returnTo %>">
+<div class="ch-actions"><button type="button" id="cancel-delete" autofocus>Cancel</button><button type="submit" class="danger">Delete course</button></div>
+</form></dialog>
+<script>
+const modal = document.getElementById('confirm-delete');
+document.getElementById('cancel-delete').onclick = () => modal.close();
+for (const link of document.querySelectorAll('a.delete-course')) {
+  link.addEventListener('click', event => {
+    if (!modal.showModal || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    document.getElementById('selected-name').textContent = link.dataset.name;
+    document.getElementById('delete-form').action = link.pathname;
+    modal.showModal();
+  });
+}
+</script></body></html>

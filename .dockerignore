@@ -1,0 +1,12 @@
+**
+!package.json
+!package-lock.json
+!app.js
+!models/
+!models/**
+!views/
+!views/**
+!public/
+!public/**
+**/.env*
+**/node_modules

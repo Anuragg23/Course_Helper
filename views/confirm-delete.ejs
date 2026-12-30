@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delete course | Course Helper</title><link rel="stylesheet" href="/stylesheets/course-actions.css"></head>
+<body class="ch-page"><main class="ch-panel"><h1>Delete course?</h1>
+<p>This permanently removes <strong><%= course.name %></strong> from your courses.</p>
+<form method="post" action="/delete/<%= course._id %>">
+<input type="hidden" name="returnTo" value="<%= returnTo %>">
+<div class="ch-actions"><a href="<%= returnTo %>">Cancel</a><button class="danger">Delete course</button></div>
+</form></main></body></html>

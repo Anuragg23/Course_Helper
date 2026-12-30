@@ -1,17 +1,8 @@
 const mongoose = require('mongoose');
-
-mongoose.connect(process.env.MONGO_URL);
-
-const courseSchema = mongoose.Schema({
-    image: String,
-    name: String,
-    code:String,
-    credit:Number,
-    Type:String,
-    Description:String
-})
-
-
-
-
-module.exports = mongoose.model("course",courseSchema);                       
+const schema = new mongoose.Schema({
+  owner: { type: mongoose.Schema.Types.ObjectId, ref: 'user', required: true, index: true },
+  name: { type: String, required: true },
+  image: String, code: String, credit: Number, Description: String,
+  Type: { type: String, required: true, enum: ['Tech', 'NonTech', 'Others'] }
+});
+module.exports = mongoose.model('course', schema);
