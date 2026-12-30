@@ -1,196 +1,128 @@
-require("dotenv").config();
-
+require('dotenv').config();
 const express = require('express');
-const app = express();
-const courseModel = require('./models/coursemodel');
-const cookieParser = require('cookie-parser');
-const userModel = require('./models/user');
+const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
-
-const path = require('path');
-const bcrypt = require('bcrypt'); 
-
-app.set("view engine" , "ejs");
-app.use(express.json());
-app.use(express.urlencoded({ extended :true}));
-app.use(express.static(path.join(__dirname,'public')));
-app.use(cookieParser());
-
-app.get('/',isLoggedIn ,(req,res) =>{
-     
-    res.render("");
-})
- 
-app.get('/login', (req,res) =>{
-    res.render("login");
-})
-
-app.post('/login', async (req,res) =>{
-    let user = await userModel.findOne({username:req.body.username})
-    if(!user){
-        return res.status(500).send("Something went wrong");
-    }
-
-    bcrypt.compare(req.body.password,user.password, function(err,result){
-        if(result){
-        let token =jwt.sign({username:user.username}, "anuraggggg");
-        res.cookie("token",token);
-        res.redirect("Home");
-        // res.render("Home", {cookies: req.cookies});
-        } 
-        else{
-            return res.status(500).send("Something went wrong");
-        }
-    });
-    
-});
-
-app.get('/signup', (req,res) =>{
-    res.render("signup");
-})              
-
-app.post('/create2',  async (req,res) => {
-
-    let {username , password} = req.body;
-    let user = await userModel.findOne({username});
-    if(user) return res.status(500).send("Username already registered");
-    
-
-    bcrypt.genSalt(10,(err,salt) =>{
-        
-        bcrypt.hash(password,salt, async (err,hash) =>{
-            let createdUser = await userModel.create({
-           
-                username,
-                password: hash,
-          
-            })
-            let token =jwt.sign({username}, "anuraggggg");
-            res.cookie("token",token);
-            res.redirect("login");
-        })
-
-
-    })
-    
-    
-    
-
-    
-}) ;  
-
-app.get("/logout",function(req,res){
-    // res.cookie("token","");
-    res.clearCookie('token')
-    res.redirect("/Home")
-})
-
-
-
-                  
-
-
-app.get('/Home', async (req, res) => {
-    // Make sure `isLoggedIn` is passed to the template
-    res.render("Home", {cookies: req.cookies});
-});
-
-function isLoggedIn(req, res, next) {
-    const token = req.cookies.token;  // Get the token from cookies
-
-    if (!token) {
-        // If token is not found in cookies, redirect to login page
-        return res.redirect("/login");
-    }
-
-    try {
-        // If token is present, verify it
-        const data = jwt.verify(token, "anuraggggg");
-        req.user = data;  // Attach user data to the request object
-        next();  // Proceed to the next middleware or route handler
-    } catch (error) {
-        // If token is invalid or expired, redirect to login page
-        return res.redirect("/login");
-    }
+const bcrypt = require('bcrypt');
+const User = require('./models/user');
+const Course = require('./models/coursemodel');
+const app = express();
+const { MONGO_URL, JWT_SECRET, PORT = '8000' } = process.env;
+if (!MONGO_URL || !JWT_SECRET || JWT_SECRET.length < 32) {
+  throw new Error('Set MONGO_URL and a random JWT_SECRET of at least 32 characters');
 }
-
-
-
-
-app.post('/create', async (req,res) =>{
-    let {name , image, code,Type, credit,Description}  = req.body;
-    let  allCourses =  await courseModel.create({
-         name,
-         image,
-         code,
-         Type,
-         credit,
-         Description
-    })
-    if (Type === 'Tech') {
-        let course = await courseModel.find({ Type: 'Tech' });
-        res.redirect('/tech'); // Render the Tech page with all courses
-
-    } else if (Type === 'NonTech') {
-        let course = await courseModel.find({ Type: 'NonTech' });
-        res.redirect('/nontech'); // Render the NonTech page with all courses
-    } else {
-        let course = await courseModel.find({ Type: 'Others' });
-        res.redirect('/others'); // Render the Others page with all courses
-    }
-    
- })
-
- app.get('/delete/:id',isLoggedIn, async (req,res) =>{
-    let course = await courseModel.findOneAndDelete({_id: req.params.id})
-    const redirectUrl = req.get('Referrer') || '/Home';
-    res.redirect(redirectUrl);
-   
-})
-
-app.get('/edit/:id',isLoggedIn, async (req,res) =>{
-    let course = await courseModel.findOne({_id: req.params.id})
-   res.render("edit", {course});
-})
-
-app.get('/tech', async (req,res) =>{
-    let course = await courseModel.find({Type: 'Tech'})
-   res.render("tech", {course});
-})
-
-app.get('/nontech', async (req,res) =>{
-    let course = await courseModel.find({Type: 'NonTech'})
-   res.render("nontech", {course});
-})
-
-app.get('/others', async (req,res) =>{
-    let course = await courseModel.find({Type: 'Others'})
-   res.render("others", {course});
-})
-app.get('/all', async (req,res) =>{
-    let course = await courseModel.find()
-   res.render("all", {course});
-})
-
-
-
-
-app.post('/update/:id',isLoggedIn, async (req,res) =>{
-    let {name , image, code,Type, credit,Description}  = req.body;
-
-    let course = await courseModel.findOneAndUpdate({_id: req.params.id},{name , image, code,Type, credit,Description},{new:true});
-    // const redirectUrl = req.headers.referer || '/Home';
-    // res.redirect(redirectUrl)
-   res.redirect('/Home');
-})
-
-app.get('/Description/:id',isLoggedIn, async (req, res) => {
-        let course = await courseModel.findOne({ _id: req.params.id });
-        res.render("Description", { course });
-    
+const cookie = { httpOnly: true, sameSite: 'lax', secure: process.env.COOKIE_SECURE !== 'false' };
+const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+app.disable('x-powered-by');
+app.set('view engine', 'ejs');
+app.use(express.static('public'));
+app.use(express.urlencoded({ extended: false, limit: '32kb' }));
+app.use(express.json({ limit: '32kb' }));
+app.use(require('cookie-parser')());
+app.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  if (req.method === 'POST' && req.get('Sec-Fetch-Site') === 'cross-site') return res.sendStatus(403);
+  next();
 });
-
-
-const PORT = process.env.PORT || 8000;
-app.listen(PORT);
-
+app.get('/health', (req, res) => {
+  const ok = mongoose.connection.readyState === 1;
+  res.status(ok ? 200 : 503).json({ ok });
+});
+app.get('/login', (req, res) => res.render('login'));
+app.get('/signup', (req, res) => res.render('signup'));
+app.post(['/login', '/create2'], wrap(async (req, res) => {
+  const { username, password } = req.body;
+  if (typeof username !== 'string' || !username.trim() || username.length > 100 ||
+      typeof password !== 'string' || !password || Buffer.byteLength(password) > 72)
+    return res.status(400).send('Check username and password');
+  if (req.path.toLowerCase().replace(/\/$/, '') === '/create2') {
+    if (password.length < 8) return res.status(400).send('Use at least 8 characters');
+    await User.create({ username, password: await bcrypt.hash(password, 12) });
+    return res.redirect('/login');
+  }
+  const user = await User.findOne({ username });
+  if (!user || !(await bcrypt.compare(password, user.password))) return res.sendStatus(401);
+  const token = jwt.sign({ sub: String(user._id) }, JWT_SECRET, { expiresIn: '8h' });
+  res.cookie('token', token, { ...cookie, maxAge: 28800000 }).redirect('/Home');
+}));
+app.get('/logout', (req, res) => res.clearCookie('token', cookie).redirect('/Home'));
+app.use((req, res, next) => {
+  try {
+    const claims = jwt.verify(req.cookies.token, JWT_SECRET, { algorithms: ['HS256'] });
+    if (mongoose.isObjectIdOrHexString(claims.sub)) req.owner = claims.sub;
+  } catch { /* Missing, expired or invalid cookie. */ }
+  next();
+});
+app.get('/Home', (req, res) => res.render('Home', { cookies: { token: !!req.owner } }));
+app.use((req, res, next) => req.owner ? next() : res.redirect('/login'));
+app.get('/', (req, res) => res.render('index'));
+const categories = new Map([['Tech','tech'], ['NonTech','nontech'], ['Others','others']]);
+const titles = new Map([['/all','All Courses'],['/tech','Tech Courses'],['/nontech','Non-Tech Courses'],['/others','Other Courses']]);
+const listPath = path => titles.has(path) ? path : '/all';
+for (const [Type, view] of [...categories, [null, 'all']]) {
+  app.get('/' + view, wrap(async (req, res) => {
+    const returnTo = '/' + view;
+    const query = { owner: req.owner };
+    if (Type) query.Type = Type;
+    res.render('course-list', { title: titles.get(returnTo), returnTo, course: await Course.find(query) });
+  }));
+}
+app.param('id', (req, res, next, id) => {
+  if (!mongoose.isObjectIdOrHexString(id)) return res.sendStatus(404);
+  req.courseFilter = { _id: id, owner: req.owner };
+  next();
+});
+app.post(['/create', '/update/:id'], wrap(async (req, res) => {
+  const current = req.courseFilter ? await Course.findOne(req.courseFilter).lean() : null;
+  if (req.courseFilter && !current) return res.sendStatus(404);
+  const fields = {};
+  for (const key of ['name','image','code','credit','Type','Description']) {
+    const value = req.body[key] ?? current?.[key] ?? '';
+    if (typeof value !== 'string' && !(key === 'credit' && typeof value === 'number')) return res.sendStatus(400);
+    fields[key] = String(value).trim();
+  }
+  const returnTo = listPath(req.body.returnTo);
+  let error = '';
+  if (!fields.name) error = 'Enter a course name.';
+  else if (!categories.has(fields.Type)) error = 'Choose a course category.';
+  else if (!fields.credit || !Number.isFinite(Number(fields.credit)) || Number(fields.credit) < 0)
+    error = 'Enter a credit value of zero or more.';
+  if (error) {
+    if (!current) return res.status(400).send(error);
+    return res.status(400).render('edit', { course: { ...fields, _id: current._id }, error, returnTo });
+  }
+  fields.credit = Number(fields.credit);
+  const category = '/' + categories.get(fields.Type);
+  if (current) {
+    if (!await Course.findOneAndUpdate(req.courseFilter, { $set: fields }, { runValidators: true })) return res.sendStatus(404);
+    return res.redirect(returnTo === '/all' ? returnTo : category);
+  }
+  await Course.create({ owner: req.owner, ...fields });
+  res.redirect(category);
+}));
+for (const [route, view] of [['edit','edit'],['Description','Description'],['delete','confirm-delete']]) {
+  app.get('/' + route + '/:id', wrap(async (req, res) => {
+    const course = await Course.findOne(req.courseFilter);
+    if (!course) return res.sendStatus(404);
+    res.render(view, { course, returnTo: listPath(req.query.returnTo), error: '' });
+  }));
+}
+app.post('/delete/:id', wrap(async (req, res) => {
+  if (!await Course.findOneAndDelete(req.courseFilter)) return res.sendStatus(404);
+  res.redirect(listPath(req.body.returnTo));
+}));
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  if (err.code === 11000) return res.status(409).send('Username already registered');
+  console.error(err.name, err.code);
+  res.sendStatus(err.status || 500);
+});
+async function start() {
+  await mongoose.connect(MONGO_URL, { serverSelectionTimeoutMS: 10000 });
+  await User.collection.createIndex({ username: 1 }, { unique: true });
+  const server = app.listen(Number(PORT), '0.0.0.0', () => console.log('Listening on', PORT));
+  process.once('SIGTERM', () => server.close(() => mongoose.disconnect()));
+}
+start().catch(err => {
+  console.error('Startup failed. Check MongoDB access and unique usernames.', err.name, err.code);
+  process.exit(1);
+});

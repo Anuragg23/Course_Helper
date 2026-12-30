@@ -1,0 +1,16 @@
+.ch-page{margin:0;display:grid;place-items:center;min-height:100vh;min-height:100dvh;background:linear-gradient(115deg,#1c92d2,#f2fcfe);font:16px Arial,sans-serif}
+.ch-panel,.ch-empty{box-sizing:border-box;background:white;color:#153451;font:16px/1.45 Arial,sans-serif;border:0;border-radius:18px;width:min(460px,92vw);padding:clamp(20px,5vw,32px);box-shadow:0 18px 60px #06335130;text-align:left;overflow-wrap:anywhere}
+.ch-page .ch-panel{margin:24px auto}
+.ch-panel::backdrop{background:#08213e99;backdrop-filter:blur(3px)}
+.ch-panel h1,.ch-panel h2,.ch-empty h2{font:bold 25px/1.2 Arial,sans-serif;color:#153451;margin:0 0 16px}
+.ch-panel p{color:#41546a;margin:12px 0}
+.ch-panel label{display:block;font-size:14px;font-weight:600;margin:12px 0}
+.ch-panel :is(input,select,textarea){display:block;width:100%;box-sizing:border-box;border:1px solid #bacbd9;border-radius:7px;margin-top:5px;padding:10px;font:16px Arial,sans-serif;color:#142d44;background:white}
+.ch-panel textarea{resize:vertical}
+.ch-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px;flex-wrap:wrap}
+.ch-actions :is(button,a),.ch-empty a{display:inline-block;border:none;border-radius:8px;background:#e9f1f7;color:#183d5c;cursor:pointer;font:600 15px Arial,sans-serif;text-decoration:none;padding:12px 16px}
+.ch-actions .save,.ch-empty a{background:#096ba4;color:white}
+.ch-actions .danger{background:#b52637;color:white}
+.ch-panel :focus-visible{outline:3px solid #359be7;outline-offset:2px}
+.ch-panel .error{color:#a41928;background:#fff0f1;padding:12px;border-radius:6px}
+.ch-empty{margin:36px auto;text-align:center}
